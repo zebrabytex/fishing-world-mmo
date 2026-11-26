@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+enum Rarity {
+  COMMON
+  UNCOMMON
+  RARE
+  EPIC
+  LEGENDARY
+  MYTHIC
+}
+enum Weather {
+  SUNNY
+  RAIN
+  FOG
+  STORM
+  NIGHT
+}
+enum ListingStatus {
+  ACTIVE
+  SOLD
+  CANCELLED
+}
+model User {
+  id            String           @id @default(cuid())
+  username      String           @unique
+  passwordHash  String
+  gold          Int              @default(1000)
+  diamonds      Int              @default(10)
+  xp            Int              @default(0)
+  level         Int              @default(1)
+  createdAt     DateTime         @default(now())
+  rod           Rod?
+  baitInventory BaitInventory[]
+  catches       Fish[]
+  listings      MarketListing[]
+  purchases     MarketListing[]  @relation("Buyer")
+  progress      DailyProgress[]
+}
+model Lake {
+  id          String       @id
+  name        String
+  description String
+  minLevel    Int          @default(1)
+  fish        Fish[]
+  worlds      WorldState[]
+}
+model Rod {
+  id         String @id @default(cuid())
+  userId     String @unique
+  tier       Int    @default(1)
+  level      Int    @default(1)
+  durability Int    @default(100)
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+model BaitInventory {
+  id       String @id @default(cuid())
+  userId   String
+  baitType String
+  quantity Int    @default(0)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, baitType])
+}
+model Fish {
+  id        String   @id @default(cuid())
+  userId    String
+  lakeId    String
+  species   String
+  rarity    Rarity
+  weight    Float
+  baseValue Int
+  caughtAt  DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lake      Lake     @relation(fields: [lakeId], references: [id])
+  listing   MarketListing?
+  @@index([userId, caughtAt])
+  @@index([lakeId, rarity])
+  @@index([weight])
+}
+model MarketListing {
+  id        String        @id @default(cuid())
+  fishId    String        @unique
+  sellerId  String
+  buyerId   String?
+  price     Int
+  status    ListingStatus @default(ACTIVE)
+  createdAt DateTime      @default(now())
+  soldAt    DateTime?
+  fish      Fish          @relation(fields: [fishId], references: [id])
+  seller    User          @relation(fields: [sellerId], references: [id])
+  buyer     User?         @relation("Buyer", fields: [buyerId], references: [id])
+  @@index([status, createdAt])
+}
+model WorldState {
+  id          String   @id @default(cuid())
+  lakeId      String   @unique
+  weather     Weather  @default(SUNNY)
+  weatherUntil DateTime
+  updatedAt   DateTime @updatedAt
+  lake        Lake     @relation(fields: [lakeId], references: [id])
+}
+model DailyProgress {
+  id       String  @id @default(cuid())
+  userId   String
+  dateKey  String
+  taskKey  String
+  progress Int     @default(0)
+  claimed  Boolean @default(false)
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, dateKey, taskKey])
+}
